@@ -1,0 +1,445 @@
+{
+    "info": {
+        "name": "prueba_node_ADSO - Autenticación y usuarios",
+        "description": "Pruebas del servicio web de registro, inicio de sesión y listado de usuarios protegido con token (JWT).\n\nUso: encender MySQL y el backend (npm start) y ejecutar la colección completa con el Runner, en orden. La prueba 04 guarda el token que usan las pruebas 08 y 09.\n\nVariables de la colección: baseUrl, usuario y contrasena (se pueden cambiar).",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        {
+            "key": "baseUrl",
+            "value": "http://localhost:3000"
+        },
+        {
+            "key": "usuario",
+            "value": "usuario_postman"
+        },
+        {
+            "key": "contrasena",
+            "value": "Clave123"
+        },
+        {
+            "key": "token",
+            "value": ""
+        }
+    ],
+    "item": [
+        {
+            "name": "Autenticación",
+            "item": [
+                {
+                    "name": "01 Registrar usuario de pruebas",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "// Si el usuario ya existe de una ejecución anterior, el servicio responde 409 y también es válido",
+                                    "pm.test('Responde 201 (registrado) o 409 (ya existía)', function () {",
+                                    "    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+                                    "});",
+                                    "pm.test('La respuesta trae ok y un mensaje', function () {",
+                                    "    const cuerpo = pm.response.json();",
+                                    "    pm.expect(cuerpo).to.have.property('ok');",
+                                    "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/register",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["api", "register"]
+                        },
+                        "description": "Crea el usuario que usan las demás pruebas. Si ya existe, responde 409 y no pasa nada.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"usuario\": \"{{usuario}}\",\n  \"contrasena\": \"{{contrasena}}\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "02 Registro con datos vacíos",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Responde 400', function () { pm.response.to.have.status(400); });",
+                                    "pm.test('Mensaje: Usuario y contraseña son obligatorios', function () {",
+                                    "    pm.expect(pm.response.json().mensaje).to.eql('Usuario y contraseña son obligatorios');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/register",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["api", "register"]
+                        },
+                        "description": "",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"usuario\": \"\",\n  \"contrasena\": \"\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "03 Registro de un usuario repetido",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Responde 409', function () { pm.response.to.have.status(409); });",
+                                    "pm.test('Mensaje: El usuario ya existe', function () {",
+                                    "    pm.expect(pm.response.json().mensaje).to.eql('El usuario ya existe');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/register",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["api", "register"]
+                        },
+                        "description": "",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"usuario\": \"{{usuario}}\",\n  \"contrasena\": \"{{contrasena}}\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "04 Login correcto (guarda el token)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                                    "pm.test('Mensaje: Autenticación satisfactoria', function () {",
+                                    "    pm.expect(pm.response.json().mensaje).to.eql('Autenticación satisfactoria');",
+                                    "});",
+                                    "pm.test('Entrega un token con formato JWT (tres partes)', function () {",
+                                    "    const token = pm.response.json().token;",
+                                    "    pm.expect(token).to.be.a('string');",
+                                    "    pm.expect(token.split('.')).to.have.lengthOf(3);",
+                                    "});",
+                                    "pm.test('Entrega los datos del usuario (id y usuario)', function () {",
+                                    "    const perfil = pm.response.json().usuario;",
+                                    "    pm.expect(perfil.id).to.be.a('number');",
+                                    "    pm.expect(perfil.usuario).to.eql(pm.collectionVariables.get('usuario'));",
+                                    "});",
+                                    "pm.test('No expone la contraseña ni su versión cifrada', function () {",
+                                    "    pm.expect(pm.response.text()).to.not.match(/contrasena|\\$2[aby]\\$/i);",
+                                    "});",
+                                    "// Guarda el token para usarlo en las pruebas del servicio de usuarios",
+                                    "pm.collectionVariables.set('token', pm.response.json().token);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/login",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["api", "login"]
+                        },
+                        "description": "Debe ejecutarse antes de las pruebas de usuarios: guarda el token en la variable {{token}}.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"usuario\": \"{{usuario}}\",\n  \"contrasena\": \"{{contrasena}}\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "05 Login con contraseña incorrecta",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Responde 401', function () { pm.response.to.have.status(401); });",
+                                    "pm.test('Mensaje: Error en la autenticación', function () {",
+                                    "    pm.expect(pm.response.json().mensaje).to.eql('Error en la autenticación');",
+                                    "});",
+                                    "pm.test('No entrega token', function () {",
+                                    "    pm.expect(pm.response.json()).to.not.have.property('token');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/login",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["api", "login"]
+                        },
+                        "description": "",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"usuario\": \"{{usuario}}\",\n  \"contrasena\": \"contraseña_incorrecta\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "06 Login con datos vacíos",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Responde 400', function () { pm.response.to.have.status(400); });",
+                                    "pm.test('Mensaje: Usuario y contraseña son obligatorios', function () {",
+                                    "    pm.expect(pm.response.json().mensaje).to.eql('Usuario y contraseña son obligatorios');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/login",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["api", "login"]
+                        },
+                        "description": "",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Usuarios (protegido con token)",
+            "item": [
+                {
+                    "name": "07 Listar usuarios SIN token",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Responde 401', function () { pm.response.to.have.status(401); });",
+                                    "pm.test('Mensaje: Token inválido o ausente', function () {",
+                                    "    pm.expect(pm.response.json().mensaje).to.eql('Token inválido o ausente');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/usuarios",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["api", "usuarios"]
+                        },
+                        "description": ""
+                    }
+                },
+                {
+                    "name": "08 Listar usuarios CON token",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                                    "pm.test('El total coincide con la cantidad de usuarios listados', function () {",
+                                    "    const cuerpo = pm.response.json();",
+                                    "    pm.expect(cuerpo.ok).to.eql(true);",
+                                    "    pm.expect(cuerpo.total).to.eql(cuerpo.datos.length);",
+                                    "});",
+                                    "pm.test('Cada usuario trae id, usuario y una fecha de registro válida', function () {",
+                                    "    pm.response.json().datos.forEach(function (u) {",
+                                    "        pm.expect(u.id).to.be.a('number');",
+                                    "        pm.expect(u.usuario).to.be.a('string');",
+                                    "        pm.expect(isNaN(Date.parse(u.fecha_registro))).to.eql(false);",
+                                    "    });",
+                                    "});",
+                                    "pm.test('El usuario de pruebas aparece en la lista', function () {",
+                                    "    const nombres = pm.response.json().datos.map(function (u) { return u.usuario; });",
+                                    "    pm.expect(nombres).to.include(pm.collectionVariables.get('usuario'));",
+                                    "});",
+                                    "pm.test('Nunca aparece la contraseña, ni cifrada', function () {",
+                                    "    pm.expect(pm.response.text()).to.not.match(/contrasena|\\$2[aby]\\$/i);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/usuarios",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["api", "usuarios"]
+                        },
+                        "description": "Usa el token guardado por la prueba 04 (Authorization: Bearer).",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "09 Listar usuarios con token alterado",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Responde 401', function () { pm.response.to.have.status(401); });",
+                                    "pm.test('Mensaje: Token inválido o ausente', function () {",
+                                    "    pm.expect(pm.response.json().mensaje).to.eql('Token inválido o ausente');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}x"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/usuarios",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["api", "usuarios"]
+                        },
+                        "description": "Agrega una letra al final del token para invalidar su firma."
+                    }
+                },
+                {
+                    "name": "10 Listar usuarios con un esquema que no es Bearer",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": ["pm.test('Responde 401', function () { pm.response.to.have.status(401); });"]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Basic abc123"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/usuarios",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["api", "usuarios"]
+                        },
+                        "description": ""
+                    }
+                }
+            ]
+        }
+    ]
+}
